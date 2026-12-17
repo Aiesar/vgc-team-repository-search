@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Champions Team Finder</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #1d2430; --muted: #667085; --line: #e3e7ee;
+    --accent: #3b5bdb; --accent-soft: #e8edff; --good: #2b8a3e; --good-soft: #e6f6ea;
+    --bad: #c92a2a; --bad-soft: #fdecec; --mega: #7048e8; --mega-soft: #f0ebff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --panel: #1b1f27; --ink: #e6e9ef; --muted: #98a2b3; --line: #2c323d;
+      --accent: #748ffc; --accent-soft: #232a45; --good: #69db7c; --good-soft: #1d3324;
+      --bad: #ff8787; --bad-soft: #3a2024; --mega: #b197fc; --mega-soft: #2a2442;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 20px 24px 8px; max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 8px 24px 40px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  label.small { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+  select, input, button { font: inherit; color: inherit; }
+  select, input[type=text] { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; }
+  input[type=text] { min-width: 240px; }
+  button { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 7px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.link { border: none; background: none; padding: 0 4px; color: var(--muted); }
+  .rules { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+  @media (max-width: 760px) { .rules { grid-template-columns: 1fr; } }
+  .rulebox { border: 1px solid var(--line); border-radius: 9px; padding: 12px; }
+  .rulebox.inc { border-top: 3px solid var(--good); }
+  .rulebox.exc { border-top: 3px solid var(--bad); }
+  .rulebox h2 { font-size: 14px; margin: 0 0 8px; }
+  .rule { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; margin-top: 6px; }
+  .inc .rule { background: var(--good-soft); }
+  .exc .rule { background: var(--bad-soft); }
+  .rule .name { font-weight: 600; flex: 1; }
+  .rule select { padding: 4px 6px; }
+  .empty { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  #status { color: var(--muted); font-size: 13px; }
+  #status.err { color: var(--bad); }
+  .summary { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 2px 10px; flex-wrap: wrap; gap: 8px; }
+  .summary b { font-size: 17px; }
+  .team { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .team-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .tid { font-weight: 700; color: var(--accent); margin-right: 6px; }
+  .desc { font-weight: 600; }
+  .who { color: var(--muted); font-size: 13px; }
+  .mons { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 8px; }
+  .mon { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); font-size: 13.5px; }
+  .mon.mega { background: var(--mega-soft); border-color: var(--mega); color: var(--mega); font-weight: 600; }
+  .mon.hit { outline: 2px solid var(--good); outline-offset: 1px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); align-items: center; }
+  .meta a { color: var(--accent); text-decoration: none; }
+  .meta a:hover { text-decoration: underline; }
+  .code { font-family: ui-monospace, Consolas, monospace; background: var(--accent-soft); color: var(--ink); padding: 2px 7px; border-radius: 5px; }
+  .tag { font-size: 12px; background: var(--accent-soft); padding: 1px 8px; border-radius: 999px; color: var(--accent); }
+  .more { text-align: center; margin: 14px 0; }
+  html { scroll-behavior: smooth; }
+  .titlebar { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .creditlink { font-size: 13px; color: var(--accent); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; background: var(--panel); }
+  .creditlink:hover { border-color: var(--accent); }
+  header .sub a, .foot a { color: var(--accent); }
+  footer { border-top: 1px solid var(--line); background: var(--panel); }
+  .foot { max-width: 1100px; margin: 0 auto; padding: 20px 24px 28px; font-size: 13.5px; color: var(--muted); }
+  .foot h2 { font-size: 14px; color: var(--ink); margin: 12px 0 4px; }
+  .foot p { margin: 4px 0 8px; max-width: 780px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="titlebar">
+    <h1>Champions Team Finder</h1>
+    <a class="creditlink" href="#credits">Credits &amp; disclaimer</a>
+  </div>
+  <div class="sub">An unofficial search tool for the <a href="https://docs.google.com/spreadsheets/d/1axlwmzPA49rYkqXh7zHvAtSP-TKbM0ijGYBPRflLSWw/" target="_blank" rel="noopener">VGCPastes Repository</a>. Data is read live from their Google Sheet each time you load a regulation.</div>
+</header>
+<main>
+  <section class="panel">
+    <div class="row">
+      <label class="small" for="reg">Regulation</label>
+      <select id="reg"></select>
+      <button id="refresh" title="Download this regulation again">Reload data</button>
+      <span id="status">Loading…</span>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <label class="small" for="pick">Add Pokémon</label>
+      <input type="text" id="pick" list="species" placeholder="Start typing a name…" autocomplete="off">
+      <datalist id="species"></datalist>
+      <button id="addInc">+ Must include</button>
+      <button id="addExc">+ Must exclude</button>
+      <button id="clear" class="link">Clear all</button>
+    </div>
+    <div class="rules">
+      <div class="rulebox inc"><h2>Must include (all of these)</h2><div id="incList"></div></div>
+      <div class="rulebox exc"><h2>Must exclude (none of these)</h2><div id="excList"></div></div>
+    </div>
+  </section>
+
+  <div class="summary"><div id="count"></div><div class="sub">Megas are shown in purple. Pokémon matching an include rule are outlined in green.</div></div>
+  <div id="results"></div>
+  <div class="more"><button id="moreBtn" hidden>Show more</button></div>
+</main>
+
+<footer id="credits">
+  <div class="foot">
+    <h2>Credits</h2>
+    <p>All team data comes from the <a href="https://docs.google.com/spreadsheets/d/1axlwmzPA49rYkqXh7zHvAtSP-TKbM0ijGYBPRflLSWw/" target="_blank" rel="noopener">VGCPastes Repository</a>, a community-maintained collection of shared teams. Full credit for finding, recording and maintaining these teams goes to <a href="https://x.com/VGCPastes" target="_blank" rel="noopener">VGCPastes</a> and to the players who built and shared them. Please follow and support them, and use their sheet for the complete details of each team.</p>
+    <h2>Disclaimer</h2>
+    <p>This is an unofficial, fan-made tool. It is not affiliated with, endorsed by, or maintained by VGCPastes or the creators of the VGCPastes Repository. Questions or problems with this tool should not be sent to them.</p>
+    <p>Results are only as current and accurate as the sheet they are read from. If something looks wrong, check the original sheet.</p>
+    <p>Pokémon and Pokémon Champions are trademarks of Nintendo, Creatures Inc., GAME FREAK inc. and The Pokémon Company. This tool is not affiliated with or endorsed by them.</p>
+    <p><a href="#">Back to top</a></p>
+  </div>
+</footer>
+
+<script>
+// ---- Configuration: the sheet and its regulation tabs (gid = the tab's id in the sheet URL) ----
+const SHEET_ID = "1axlwmzPA49rYkqXh7zHvAtSP-TKbM0ijGYBPRflLSWw";
+const TABS = [
+  { name: "Champions M-D", gid: "1931060032" },
+  { name: "Champions M-C", gid: "2001945654" },
+  { name: "Champions M-C Featured Teams", gid: "1195919278" },
+  { name: "Champions M-B", gid: "1458357160" },
+  { name: "Champions M-B Featured Teams", gid: "1774271567" },
+  { name: "Champions M-A", gid: "791705272" },
+  { name: "Champions M-A Featured Teams", gid: "417374305" },
+  { name: "SV Regulation I", gid: "972834435" },
+  { name: "SV Reg I Featured Teams", gid: "1863148622" },
+];
+const PAGE = 100; // results shown per "Show more"
+
+const $ = id => document.getElementById(id);
+const state = { teams: [], species: new Map(), include: [], exclude: [], shown: PAGE };
+
+// ---- CSV parsing (handles quoted fields with commas and line breaks) ----
+function parseCSV(text) {
+  const rows = []; let row = [], field = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+    else if (c !== "\r") field += c;
+  }
+  if (field || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+// "Charizard-Mega-Y" -> {base:"Charizard", mega:true, variant:"Y"}; "Floette-Eternal-Mega" -> base "Floette-Eternal"
+function parseMon(name) {
+  const m = name.match(/^(.*?)-Mega(?:-([A-Za-z]))?$/);
+  return m ? { name, base: m[1], mega: true, variant: (m[2] || "").toUpperCase() }
+           : { name, base: name, mega: false, variant: "" };
+}
+function prettyMon(p) {
+  return p.mega ? `Mega ${p.base}${p.variant ? " " + p.variant : ""}` : p.base;
+}
+const blank = v => { v = (v || "").trim(); return (v === "-" || v.toLowerCase() === "none") ? "" : v; };
+
+function buildTeams(rows) {
+  const h = rows.findIndex(r => (r[0] || "").trim() === "Team ID");
+  if (h < 0) throw new Error("Could not find the 'Team ID' header row in this tab.");
+  const hdr = rows[h].map(c => c.replace(/\s+/g, " ").trim());
+  const col = (...starts) => hdr.findIndex(c => starts.some(s => c.startsWith(s)));
+  const C = {
+    mons: col("Pokemon Text"), desc: col("Team Description"), name: col("Full Name"), owner: col("Owner"),
+    paste: col("Pokepaste"), code: col("Replica Code", "Rental Code"), date: col("Date Shared"),
+    event: col("Tournament / Event"), rank: col("Rank"), src: col("Link to Source"),
+    report: col("Report / Video"), cat: col("Category"),
+  };
+  if (C.date < 0 && C.code >= 0) C.date = C.code + 1; // "Date Shared" always follows the rental code column
+  if (C.mons < 0) throw new Error("Could not find the 'Pokemon Text for Copypasta' columns in this tab.");
+  const get = (r, i) => i < 0 ? "" : blank(r[i]);
+  const teams = [];
+  for (const r of rows.slice(h + 1)) {
+    const id = (r[0] || "").trim();
+    if (!id) continue;
+    const mons = r.slice(C.mons, C.mons + 6).map(s => s.trim()).filter(Boolean).map(parseMon);
+    if (!mons.length) continue;
+    teams.push({
+      id, mons, desc: get(r, C.desc), name: get(r, C.name), owner: get(r, C.owner),
+      paste: get(r, C.paste), code: get(r, C.code), date: get(r, C.date), event: get(r, C.event),
+      rank: get(r, C.rank), src: get(r, C.src), report: get(r, C.report), cat: get(r, C.cat),
+    });
+  }
+  return teams;
+}
+
+// Species index built only from what appears in this regulation's teams.
+function buildSpecies(teams) {
+  const sp = new Map();
+  for (const t of teams) {
+    const seen = new Set();
+    for (const p of t.mons) {
+      if (!sp.has(p.base)) sp.set(p.base, { base: p.base, teams: 0, regular: 0, megas: new Map() });
+      const s = sp.get(p.base);
+      if (!seen.has(p.base)) { s.teams++; seen.add(p.base); }
+      if (p.mega) s.megas.set(p.variant, (s.megas.get(p.variant) || 0) + 1); else s.regular++;
+    }
+  }
+  return sp;
+}
+
+// Form choices for a species, offering only forms that exist in the data.
+function formOptions(s) {
+  const opts = [];
+  const hasMega = s.megas.size > 0;
+  if (hasMega && s.regular) opts.push(["any", "Any form"]);
+  if (s.regular) opts.push(["regular", hasMega ? "Regular only (not Mega)" : "Regular"]);
+  if (hasMega) {
+    const variants = [...s.megas.keys()].sort();
+    if (variants.length > 1) {
+      opts.push(["mega", "Any Mega"]);
+      for (const v of variants) opts.push(["mega:" + v, `Mega ${s.base}${v ? " " + v : ""} only`]);
+    } else opts.push(["mega", "Mega only"]);
+  }
+  return opts;
+}
+
+function ruleMatches(rule, p) {
+  if (p.base !== rule.base) return false;
+  if (rule.form === "any") return true;
+  if (rule.form === "regular") return !p.mega;
+  if (rule.form === "mega") return p.mega;
+  return p.mega && p.variant === rule.form.slice(5);
+}
+
+function filterTeams() {
+  return state.teams.filter(t =>
+    state.include.every(r => t.mons.some(p => ruleMatches(r, p))) &&
+    !state.exclude.some(r => t.mons.some(p => ruleMatches(r, p))));
+}
+
+// ---- Rendering ----
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = u => /^https?:\/\//i.test(u) ? u : "";
+
+function renderSpeciesList() {
+  const list = [...state.species.values()].sort((a, b) => a.base.localeCompare(b.base));
+  $("species").innerHTML = list.map(s =>
+    `<option value="${esc(s.base)}">${s.teams} team${s.teams === 1 ? "" : "s"}${s.megas.size ? " · has Mega" : ""}</option>`).join("");
+}
+
+function renderRules() {
+  for (const [key, el] of [["include", $("incList")], ["exclude", $("excList")]]) {
+    const rules = state[key];
+    el.innerHTML = rules.length ? "" : `<div class="empty">None yet.</div>`;
+    rules.forEach((r, i) => {
+      const s = state.species.get(r.base);
+      const div = document.createElement("div");
+      div.className = "rule";
+      const opts = s ? formOptions(s) : [];
+      div.innerHTML = `<span class="name">${esc(r.base)}</span>` +
+        (!s ? `<span class="sub">Not on any team in this regulation</span>`
+        : opts.length > 1 ? `<select>${opts.map(([v, l]) => `<option value="${v}"${v === r.form ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`
+                         : (opts[0][0] === "regular" ? "" : `<span class="sub">${esc(opts[0][1])}</span>`)) +
+        `<button class="link" title="Remove">✕</button>`;
+      const sel = div.querySelector("select");
+      if (sel) sel.onchange = () => { r.form = sel.value; update(); };
+      div.querySelector("button").onclick = () => { rules.splice(i, 1); update(); };
+      el.appendChild(div);
+    });
+  }
+}
+
+function teamHTML(t) {
+  const hit = p => state.include.some(r => ruleMatches(r, p));
+  const mons = t.mons.map(p => `<span class="mon${p.mega ? " mega" : ""}${hit(p) ? " hit" : ""}" title="${esc(p.name)}">${esc(prettyMon(p))}</span>`).join("");
+  const who = [t.name, t.owner && t.owner !== t.name ? "@" + t.owner : ""].filter(Boolean).join(" · ");
+  const event = [t.event, t.rank].filter(Boolean).join(" — ");
+  const links = [
+    safeUrl(t.paste) && `<a href="${esc(t.paste)}" target="_blank" rel="noopener">Pokepaste</a>`,
+    safeUrl(t.src) && `<a href="${esc(t.src)}" target="_blank" rel="noopener">Source</a>`,
+    safeUrl(t.report) && `<a href="${esc(t.report)}" target="_blank" rel="noopener">Report / video</a>`,
+  ].filter(Boolean).join(" · ");
+  const code = t.code ? `<span>Rental: <span class="code">${esc(t.code)}</span> <button class="link copy" data-code="${esc(t.code)}" title="Copy code">⧉</button></span>` : `<span>No rental code</span>`;
+  return `<div class="team">
+    <div class="team-top">
+      <div><span class="tid">${esc(t.id)}</span><span class="desc">${esc(t.desc)}</span> ${t.cat ? `<span class="tag">${esc(t.cat)}</span>` : ""}</div>
+      <div class="who">${esc(who)}</div>
+    </div>
+    <div class="mons">${mons}</div>
+    <div class="meta">${event ? `<span>${esc(event)}</span>` : ""}${t.date ? `<span>${esc(t.date)}</span>` : ""}${code}${links ? `<span>${links}</span>` : ""}</div>
+  </div>`;
+}
+
+function renderResults() {
+  const hits = filterTeams();
+  const filtered = state.include.length || state.exclude.length;
+  $("count").innerHTML = filtered
+    ? `<b>${hits.length}</b> of ${state.teams.length} teams match`
+    : `<b>${state.teams.length}</b> teams in this regulation — add rules above to narrow it down`;
+  $("results").innerHTML = hits.slice(0, state.shown).map(teamHTML).join("");
+  $("moreBtn").hidden = hits.length <= state.shown;
+  $("moreBtn").textContent = `Show more (${hits.length - state.shown} left)`;
+}
+
+function update() { state.shown = PAGE; renderRules(); renderResults(); }
+
+function addRule(kind) {
+  const val = $("pick").value.trim();
+  const s = state.species.get(val) || [...state.species.values()].find(x => x.base.toLowerCase() === val.toLowerCase());
+  if (!s) { $("pick").setCustomValidity("Pick a Pokémon from the list"); $("pick").reportValidity(); return; }
+  const list = kind === "inc" ? state.include : state.exclude;
+  if (!list.some(r => r.base === s.base)) list.push({ base: s.base, form: formOptions(s)[0][0] });
+  $("pick").value = ""; $("pick").focus();
+  update();
+}
+
+// ---- Loading ----
+const cacheKey = gid => "teamfinder:" + SHEET_ID + ":" + gid;
+
+// Route 1: the CSV export. Works when the page is served from a local web server.
+async function fetchCSV(gid) {
+  const res = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${gid}`, { cache: "no-store" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return parseCSV(await res.text());
+}
+
+// Route 2: the Visualization endpoint loaded as a <script> (JSONP). Works when the file is
+// opened by double-click (file://), where Google refuses the CSV route. It blanks a few cells
+// whose type differs from the rest of their column (the "Date Shared" heading, odd dates);
+// buildTeams() copes with the missing heading.
+let jsonpSeq = 0;
+function fetchJSONP(gid) {
+  return new Promise((resolve, reject) => {
+    const cb = "__teamfinder_cb" + (++jsonpSeq);
+    const s = document.createElement("script");
+    const done = () => { delete window[cb]; s.remove(); clearTimeout(timer); };
+    const timer = setTimeout(() => { done(); reject(new Error("timed out")); }, 30000);
+    window[cb] = data => {
+      done();
+      if (!data || data.status !== "ok") return reject(new Error("sheet returned an error"));
+      const val = c => {
+        if (!c) return "";
+        if (c.f != null) return String(c.f);
+        return c.v == null ? "" : String(c.v);
+      };
+      resolve(data.table.rows.map(r => (r.c || []).map(val)));
+    };
+    s.onerror = () => { done(); reject(new Error("network error")); };
+    s.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${gid}&headers=0&tqx=out:json;responseHandler:${cb}&_=${Date.now()}`;
+    document.head.appendChild(s);
+  });
+}
+
+async function load(gid) {
+  $("status").className = ""; $("status").textContent = "Downloading…";
+  let rows, note;
+  try {
+    try { rows = await fetchCSV(gid); } catch (e) { rows = await fetchJSONP(gid); }
+    try { localStorage.setItem(cacheKey(gid), JSON.stringify({ at: Date.now(), rows })); } catch (e) { /* storage full: ignore */ }
+    note = "Live data, loaded " + new Date().toLocaleTimeString();
+  } catch (err) {
+    const cached = JSON.parse(localStorage.getItem(cacheKey(gid)) || "null");
+    if (!cached || !cached.rows) { $("status").className = "err"; $("status").textContent = "Could not download the sheet (" + err.message + ") and no saved copy exists."; return; }
+    rows = cached.rows;
+    note = "Offline — using saved copy from " + new Date(cached.at).toLocaleString();
+  }
+  try {
+    state.teams = buildTeams(rows);
+  } catch (err) { $("status").className = "err"; $("status").textContent = err.message; return; }
+  state.species = buildSpecies(state.teams);
+  // Keep every rule (a Pokémon missing from this regulation simply matches nothing), but fix forms that no longer apply.
+  for (const r of [...state.include, ...state.exclude]) {
+    const s = state.species.get(r.base); if (!s) continue;
+    const o = formOptions(s).map(x => x[0]); if (!o.includes(r.form)) r.form = o[0];
+  }
+  $("status").textContent = note;
+  renderSpeciesList();
+  update();
+}
+
+// ---- Wire up ----
+$("reg").innerHTML = TABS.map(t => `<option value="${t.gid}">${esc(t.name)}</option>`).join("");
+$("reg").onchange = () => { localStorage.setItem("teamfinder:lastTab", $("reg").value); load($("reg").value); };
+$("refresh").onclick = () => load($("reg").value);
+$("addInc").onclick = () => addRule("inc");
+$("addExc").onclick = () => addRule("exc");
+$("pick").oninput = () => $("pick").setCustomValidity("");
+$("pick").onkeydown = e => { if (e.key === "Enter") addRule(e.shiftKey ? "exc" : "inc"); };
+$("clear").onclick = () => { state.include = []; state.exclude = []; update(); };
+$("moreBtn").onclick = () => { state.shown += PAGE; renderResults(); };
+$("results").onclick = e => {
+  const b = e.target.closest(".copy"); if (!b) return;
+  navigator.clipboard.writeText(b.dataset.code).then(() => { b.textContent = "✓"; setTimeout(() => b.textContent = "⧉", 1200); });
+};
+const last = localStorage.getItem("teamfinder:lastTab");
+if (last && TABS.some(t => t.gid === last)) $("reg").value = last;
+load($("reg").value);
+</script>
+</body>
+</html>
