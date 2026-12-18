@@ -1,4 +1,4 @@
-# Champions Team Finder
+# VGC Team Repository Search
 
 An unofficial search tool for the [VGCPastes Repository](https://docs.google.com/spreadsheets/d/1axlwmzPA49rYkqXh7zHvAtSP-TKbM0ijGYBPRflLSWw/), the community-maintained collection of shared Pokémon Champions (and Scarlet/Violet) teams.
 
