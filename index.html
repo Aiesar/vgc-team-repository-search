@@ -53,10 +53,20 @@
   .tid { font-weight: 700; color: var(--accent); margin-right: 6px; }
   .desc { font-weight: 600; }
   .who { color: var(--muted); font-size: 13px; }
-  .mons { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 8px; }
-  .mon { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); font-size: 13.5px; }
-  .mon.mega { background: var(--mega-soft); border-color: var(--mega); color: var(--mega); font-weight: 600; }
-  .mon.hit { outline: 2px solid var(--good); outline-offset: 1px; }
+  .mons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 12px 0 10px; }
+  @media (max-width: 640px) { .mons { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .slot { border: 1px solid var(--line); border-radius: 9px; padding: 8px 4px 7px; text-align: center; min-width: 0; }
+  .slot.mega { background: var(--mega-soft); border-color: var(--mega); }
+  .slot.hit { outline: 2px solid var(--good); outline-offset: 1px; }
+  .art { position: relative; width: 60px; height: 60px; margin: 0 auto 4px; }
+  .art .poke { width: 60px; height: 60px; object-fit: contain; display: block; }
+  .art .item { position: absolute; right: -12px; bottom: -4px; width: 30px; height: 30px; object-fit: contain;
+               background: var(--panel); border: 1px solid var(--line); border-radius: 50%; padding: 2px; }
+  .art .ph { width: 44px; height: 44px; margin: 8px; border-radius: 50%; background: var(--line); opacity: .5; }
+  .nm { font-size: 13px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+  .slot.mega .nm { color: var(--mega); }
+  .it { font-size: 12px; color: var(--muted); line-height: 1.25; margin-top: 2px; overflow-wrap: anywhere; }
+  #iconStatus { color: var(--muted); font-size: 13px; }
   .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); align-items: center; }
   .meta a { color: var(--accent); text-decoration: none; }
   .meta a:hover { text-decoration: underline; }
@@ -89,6 +99,7 @@
       <select id="reg"></select>
       <button id="refresh" title="Download this regulation again">Reload data</button>
       <span id="status">Loading…</span>
+      <span id="iconStatus"></span>
     </div>
     <div class="row" style="margin-top:14px">
       <label class="small" for="pick">Add Pokémon</label>
@@ -138,7 +149,8 @@ const TABS = [
 const PAGE = 100; // results shown per "Show more"
 
 const $ = id => document.getElementById(id);
-const state = { teams: [], species: new Map(), include: [], exclude: [], shown: PAGE };
+const state = { teams: [], species: new Map(), include: [], exclude: [], shown: PAGE, gid: null, icons: emptyIcons(), iconReq: null };
+function emptyIcons() { return { byTeam: new Map(), byName: new Map(), byItem: new Map(), at: 0, gid: null, loading: false }; }
 
 // ---- CSV parsing (handles quoted fields with commas and line breaks) ----
 function parseCSV(text) {
@@ -182,11 +194,21 @@ function buildTeams(rows) {
   if (C.date < 0 && C.code >= 0) C.date = C.code + 1; // "Date Shared" always follows the rental code column
   if (C.mons < 0) throw new Error("Could not find the 'Pokemon Text for Copypasta' columns in this tab.");
   const get = (r, i) => i < 0 ? "" : blank(r[i]);
+  // Team slots: each takes three columns under the headings "1".."6" (Pokémon icon, item icon, item name).
+  const slot1 = hdr.indexOf("1");
   const teams = [];
   for (const r of rows.slice(h + 1)) {
     const id = (r[0] || "").trim();
     if (!id) continue;
-    const mons = r.slice(C.mons, C.mons + 6).map(s => s.trim()).filter(Boolean).map(parseMon);
+    const mons = [];
+    for (let k = 0; k < 6; k++) {
+      const name = (r[C.mons + k] || "").trim();
+      if (!name) continue;
+      const p = parseMon(name);
+      p.slot = k;
+      p.item = slot1 < 0 ? "" : get(r, slot1 + 3 * k + 2);
+      mons.push(p);
+    }
     if (!mons.length) continue;
     teams.push({
       id, mons, desc: get(r, C.desc), name: get(r, C.name), owner: get(r, C.owner),
@@ -276,7 +298,20 @@ function renderRules() {
 
 function teamHTML(t) {
   const hit = p => state.include.some(r => ruleMatches(r, p));
-  const mons = t.mons.map(p => `<span class="mon${p.mega ? " mega" : ""}${hit(p) ? " hit" : ""}" title="${esc(p.name)}">${esc(prettyMon(p))}</span>`).join("");
+  const icons = state.icons.byTeam.get(t.id);
+  const mons = t.mons.map(p => {
+    const ic = icons && icons[p.slot] || {};
+    const poke = ic.poke || state.icons.byName.get(p.name);
+    const item = ic.item || (p.item && state.icons.byItem.get(p.item));
+    // no-referrer: Google rate-limits these image links (HTTP 429) much sooner when the page sends its address.
+    const art = (poke ? `<img class="poke" src="${esc(poke)}=s120" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="ph"></div>`) +
+                (item ? `<img class="item" src="${esc(item)}=s64" alt="" loading="lazy" referrerpolicy="no-referrer">` : "");
+    return `<div class="slot${p.mega ? " mega" : ""}${hit(p) ? " hit" : ""}" title="${esc(p.name)}${p.item ? " @ " + esc(p.item) : ""}">
+      <div class="art">${art}</div>
+      <div class="nm">${esc(prettyMon(p))}</div>
+      <div class="it">${esc(p.item || "—")}</div>
+    </div>`;
+  }).join("");
   const who = [t.name, t.owner && t.owner !== t.name ? "@" + t.owner : ""].filter(Boolean).join(" · ");
   const event = [t.event, t.rank].filter(Boolean).join(" — ");
   const links = [
@@ -296,6 +331,7 @@ function teamHTML(t) {
 }
 
 function renderResults() {
+  iconsFresh();
   const hits = filterTeams();
   const filtered = state.include.length || state.exclude.length;
   $("count").innerHTML = filtered
@@ -355,7 +391,78 @@ function fetchJSONP(gid) {
   });
 }
 
+// ---- Icons ----
+// The sheet's icons are images placed in its cells, which the data downloads above leave blank.
+// The sheet's web view (htmlview) does include them, as Google image links that expire after
+// about an hour, so they are fetched fresh for each regulation and never saved. Google lets a
+// page on a real web address (like GitHub Pages) read the web view, but not a page opened as a
+// file, so a double-clicked copy shows names and items without icons.
+const ICON_MAX_AGE = 40 * 60 * 1000;
+
+async function loadIcons(gid) {
+  const icons = emptyIcons();
+  icons.gid = gid; icons.loading = true;
+  state.iconReq = icons; // the current icons stay on screen until this download replaces them
+  if (!state.icons.at) $("iconStatus").textContent = "· Loading icons…";
+  try {
+    const res = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/htmlview/sheet?headers=true&gid=${gid}`, { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    const imgBase = cell => {
+      const img = cell && cell.querySelector("img[src*='googleusercontent.com']");
+      return img ? img.getAttribute("src").split("=")[0] : "";
+    };
+    let slot1 = -1;
+    for (const tr of doc.querySelectorAll("tr")) {
+      const cells = [];
+      for (const td of tr.querySelectorAll(":scope > td")) {
+        cells.push(td);
+        for (let n = +(td.getAttribute("colspan") || 1); n > 1; n--) cells.push(null);
+      }
+      const text = i => (cells[i] && cells[i].textContent || "").trim();
+      if (text(0) === "Team ID") { slot1 = cells.findIndex(c => c && c.textContent.trim() === "1"); continue; }
+      const id = text(0);
+      if (slot1 < 0 || !/^[A-Za-z]+\d+$/.test(id) || icons.byTeam.has(id)) continue;
+      icons.byTeam.set(id, [0, 1, 2, 3, 4, 5].map(k => ({
+        poke: imgBase(cells[slot1 + 3 * k]), item: imgBase(cells[slot1 + 3 * k + 1]),
+      })));
+    }
+    if (state.iconReq !== icons) return; // the user switched regulation meanwhile
+    // Fallbacks for the odd slot whose own icon is missing: the same name's icon on another team.
+    for (const t of state.teams) {
+      const row = icons.byTeam.get(t.id); if (!row) continue;
+      for (const p of t.mons) {
+        const ic = row[p.slot];
+        if (ic.poke && !icons.byName.has(p.name)) icons.byName.set(p.name, ic.poke);
+        if (ic.item && p.item && !icons.byItem.has(p.item)) icons.byItem.set(p.item, ic.item);
+      }
+    }
+    icons.at = Date.now();
+    icons.loading = false;
+    state.icons = icons;
+    $("iconStatus").textContent = icons.byTeam.size ? "" : "· Icons unavailable";
+    renderResults();
+  } catch (err) {
+    icons.loading = false;
+    if (state.iconReq !== icons) return;
+    if (state.icons.at) return; // keep the icons already showing; links may start failing later
+    $("iconStatus").textContent = location.protocol === "file:"
+      ? "· Icons only show on the website version" : "· Icons unavailable (" + err.message + ")";
+  }
+}
+
+// Icon links expire, so refresh them before showing more results from an old download.
+function iconsFresh() {
+  const ic = state.icons, req = state.iconReq;
+  if (!ic.at || (req && req.loading) || ic.gid !== state.gid) return;
+  if (Date.now() - ic.at > ICON_MAX_AGE) loadIcons(state.gid);
+}
+
 async function load(gid) {
+  state.gid = gid;
+  state.icons = emptyIcons();
+  state.iconReq = null;
+  $("iconStatus").textContent = "";
   $("status").className = ""; $("status").textContent = "Downloading…";
   let rows, note;
   try {
@@ -377,9 +484,11 @@ async function load(gid) {
     const s = state.species.get(r.base); if (!s) continue;
     const o = formOptions(s).map(x => x[0]); if (!o.includes(r.form)) r.form = o[0];
   }
+  if (state.gid !== gid) return; // the user switched regulation while this one was downloading
   $("status").textContent = note;
   renderSpeciesList();
   update();
+  loadIcons(gid);
 }
 
 // ---- Wire up ----
@@ -396,6 +505,20 @@ $("results").onclick = e => {
   const b = e.target.closest(".copy"); if (!b) return;
   navigator.clipboard.writeText(b.dataset.code).then(() => { b.textContent = "✓"; setTimeout(() => b.textContent = "⧉", 1200); });
 };
+// An icon that fails to load is retried once after a short pause (Google sometimes refuses bursts);
+// if it fails again (for example an expired link) it falls back to the plain placeholder.
+$("results").addEventListener("error", e => {
+  const img = e.target;
+  if (img.tagName !== "IMG") return;
+  if (!img.dataset.retried) {
+    img.dataset.retried = "1";
+    const src = img.getAttribute("src");
+    setTimeout(() => { img.src = src + (src.includes("?") ? "&" : "?") + "r=1"; }, 1500 + Math.random() * 1500);
+    return;
+  }
+  if (img.classList.contains("poke")) { const ph = document.createElement("div"); ph.className = "ph"; img.replaceWith(ph); }
+  else img.remove();
+}, true);
 const last = localStorage.getItem("teamfinder:lastTab");
 if (last && TABS.some(t => t.gid === last)) $("reg").value = last;
 load($("reg").value);
